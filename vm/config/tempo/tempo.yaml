@@ -1,0 +1,43 @@
+stream_over_http_enabled: true
+server:
+  http_listen_port: 3200
+  log_level: info
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+          tls:
+            cert_file: /etc/tempo/tls/tls.crt
+            key_file: /etc/tempo/tls/tls.key
+        http:
+          endpoint: 0.0.0.0:4318
+          tls:
+            cert_file: /etc/tempo/tls/tls.crt
+            key_file: /etc/tempo/tls/tls.key
+ingester:
+  max_block_duration: 5m
+  max_block_bytes: 100000000
+  complete_block_timeout: 10m
+compactor:
+  compaction:
+    block_retention: ${TEMPO_RETENTION_PERIOD}
+    compacted_block_retention: 1h
+storage:
+  trace:
+    backend: local
+    wal:
+      path: /var/tempo/wal
+    local:
+      path: /var/tempo/blocks
+    pool:
+      max_workers: 20
+      queue_depth: 10000
+overrides:
+  defaults:
+    ingestion:
+      rate_limit_bytes: 10000000
+      burst_size_bytes: 20000000
+    global:
+      max_bytes_per_trace: 5000000

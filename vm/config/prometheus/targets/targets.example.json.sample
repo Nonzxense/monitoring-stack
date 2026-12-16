@@ -1,0 +1,9 @@
+[
+  {
+    "targets": ["node01.example.net:9100"],
+    "labels": {
+      "job": "node-exporter",
+      "environment": "production"
+    }
+  }
+]

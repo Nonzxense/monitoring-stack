@@ -1,0 +1,24 @@
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+  external_labels:
+    stack: observability-vm
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: [prometheus:9090]
+
+  - job_name: observability-services
+    static_configs:
+      - targets: [loki:3100, tempo:3200]
+
+  - job_name: kubernetes
+    file_sd_configs:
+      - files: [/etc/prometheus/targets/kubernetes-*.json]
+        refresh_interval: 1m
+
+  - job_name: infrastructure
+    file_sd_configs:
+      - files: [/etc/prometheus/targets/infra-*.json]
+        refresh_interval: 1m

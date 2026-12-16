@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+vm/secrets/*
+!vm/secrets/.gitkeep
+vm/data/
+*.pem
+*.key
+*.crt
+*.db
