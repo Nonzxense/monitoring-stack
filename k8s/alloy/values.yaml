@@ -15,7 +15,14 @@ rbac:
     - apiGroups: [""]
       resources: ["pods/log"]
       verbs: ["get"]
-  clusterRules: []
+  clusterRules:
+    - apiGroups: [""]
+      resources:
+        - nodes
+      verbs:
+        - get
+        - list
+        - watch
 serviceAccount:
   create: true
 crds:
