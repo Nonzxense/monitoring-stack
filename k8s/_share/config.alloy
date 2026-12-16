@@ -1,6 +1,5 @@
 discovery.kubernetes "pods" {
   role = "pod"
-  node = true
 
   selectors {
     role  = "pod"
