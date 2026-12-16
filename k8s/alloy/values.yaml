@@ -50,6 +50,8 @@ alloy:
   envFrom:
     - secretRef:
         name: alloy-loki-auth
+    - configMapRef:
+        name: alloy-endpoints
   extraEnv:
     - name: NODE_NAME
       valueFrom:

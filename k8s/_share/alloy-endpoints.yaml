@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: alloy-endpoints
+  namespace: observability
+data:
+  LOKI_HOST: loki.example.com

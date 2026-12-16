@@ -17,6 +17,7 @@ spec:
     - repoURL: https://github.com/nonzxense/monitoring-stack.git
       targetRevision: main
       ref: values
+      path: k8s/_share
   destination:
     server: https://kubernetes.default.svc
     namespace: observability

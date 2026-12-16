@@ -4,8 +4,9 @@ Argo CD installs the official `grafana/alloy` chart at chart version `1.17.0` as
 
 ## Prerequisites and bootstrap
 
-1. Update `repoURL` in [`argocd/application.yaml`](argocd/application.yaml) to the Git clone URL and commit it. The Application requires Argo CD 2.6+ for multi-source support.
-2. Create the `observability` namespace, if not already present, and the log destination credential Secret. Keep the source file outside Git:
+1. Confirm `repoURL` in [`argocd/application.yaml`](argocd/application.yaml) matches this Git repository. The Application requires Argo CD 2.6+ for multi-source support.
+2. Edit [`_share/alloy-endpoints.yaml`](_share/alloy-endpoints.yaml) and set `LOKI_HOST` to the Loki DNS hostname, without a scheme or path (for example, `loki.example.com`). Argo CD syncs this non-secret ConfigMap from Git.
+3. Create the `observability` namespace, if not already present, and the log destination credential Secret. Keep the source file outside Git:
 
    ```sh
    kubectl create namespace observability
@@ -13,8 +14,9 @@ Argo CD installs the official `grafana/alloy` chart at chart version `1.17.0` as
      --from-env-file=/secure/path/alloy-loki-auth.env
    ```
 
-   The env file must contain `LOKI_HOST=loki.example.com`, `LOKI_USERNAME=alloy`, and `LOKI_PASSWORD=<same password configured at Caddy>`. The Secret is consumed as environment variables; TLS verification remains enabled. Protect the file and Kubernetes Secret with your normal access controls and encryption-at-rest policy.
-3. Apply the Application: `kubectl apply -f k8s/argocd/application.yaml`. Argo CD will create/sync the workload in `observability`.
+   The env file must contain `LOKI_USERNAME=alloy` and `LOKI_PASSWORD=<same password configured at Caddy>`. `LOKI_HOST` is public configuration and comes from the ConfigMap. The Secret is consumed as environment variables; TLS verification remains enabled. Protect the file and Kubernetes Secret with your normal access controls and encryption-at-rest policy.
+   If upgrading from the earlier setup, `LOKI_HOST` may still be in the Secret; the ConfigMap is loaded after the Secret and takes precedence. You can remove the old host key from the secret file and update the Secret.
+4. Apply the Application: `kubectl apply -f k8s/argocd/application.yaml`. Argo CD will create/sync the ConfigMap and Alloy workload in `observability`.
 
 The chart repository is `https://grafana.github.io/helm-charts`; chart version `1.17.0` bundles Alloy `1.17.0`. Upgrade the chart and image together through a reviewed Git change. Alloy’s Kubernetes discovery/log source components are enabled at the `generally-available` stability level.
 
@@ -34,7 +36,8 @@ Change the `targetRevision` chart version in the Argo CD Application and any mat
 
 - `kubectl -n observability get ds,pods`: confirm the DaemonSet is ready on expected nodes.
 - `kubectl -n observability logs ds/alloy`: inspect config load, Kubernetes API access, and remote write errors.
-- Check that the `alloy-loki-auth` Secret contains the correct host, username, and password keys; the Loki hostname must resolve and present a trusted TLS certificate from cluster nodes.
+- Check that the `alloy-endpoints` ConfigMap has the correct Loki hostname and the `alloy-loki-auth` Secret contains the correct username and password; the hostname must resolve and present a trusted TLS certificate from cluster nodes.
+- After changing `LOKI_HOST`, wait for Argo CD to sync the ConfigMap, then restart the DaemonSet so Alloy reloads the environment: `kubectl -n observability rollout restart daemonset/alloy`.
 - Confirm host/cloud firewalls permit cluster egress to VM TCP 443 and VM access to the Kubernetes API.
 - In Grafana Explore, query `{namespace="<namespace>"}` after a workload emits logs. Labels are namespace, pod, container, and app when the conventional app label exists.
 - If logs are missing, check Kubernetes API authorization (`kubectl auth can-i get pods/log --as=system:serviceaccount:observability:alloy`) and Alloy logs. Chart-generated service account name may use the release name; inspect the pod’s serviceAccountName if needed.

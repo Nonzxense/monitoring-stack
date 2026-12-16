@@ -30,7 +30,7 @@ Loki and Tempo use single-process deployments with local persistent volumes. Thi
 
 1. Configure the VM environment, DNS, firewall, Tempo certificate, and external scrape targets as described in [`vm/README.md`](vm/README.md).
 2. Start the VM stack with `docker compose --env-file .env up -d` from `vm/`.
-3. Replace the example Git URL in `k8s/argocd/application.yaml`, create the Alloy credentials Secret, and apply the Argo CD Application as described in [`k8s/README.md`](k8s/README.md).
+3. Set the Loki hostname in [`k8s/_share/alloy-endpoints.yaml`](k8s/_share/alloy-endpoints.yaml), create the Alloy credentials Secret, and apply the Argo CD Application as described in [`k8s/README.md`](k8s/README.md).
 4. Configure applications to export OTLP traces to the VM’s Tempo DNS name on TCP 4317 (gRPC) or 4318 (HTTP), with TLS verification enabled.
 
 ## Network and firewall requirements

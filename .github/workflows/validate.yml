@@ -36,7 +36,7 @@ jobs:
           helm template alloy grafana/alloy --version 1.17.0 --namespace observability -f k8s/alloy/values.yaml > /tmp/alloy.yaml
           kubeconform -strict -summary /tmp/alloy.yaml
       - name: Validate Argo CD manifests
-        run: kubeconform -strict -summary -ignore-missing-schemas k8s/argocd
+        run: kubeconform -strict -summary -ignore-missing-schemas k8s/argocd k8s/_share
       - name: Validate Docker Compose
         run: docker compose --env-file .env.example -f vm/compose.yaml config --quiet
       - name: Validate Caddy configuration
