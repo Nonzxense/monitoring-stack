@@ -6,6 +6,10 @@ controller:
     - operator: Exists
   nodeSelector: {}
   podAnnotations: {}
+  extraAnnotations:
+    argocd.argoproj.io/sync-wave: "2"
+    secret.reloader.stakater.com/reload: "alloy-loki-auth"
+    configmap.reloader.stakater.com/reload: "alloy-endpoints"
 rbac:
   create: true
   rules:
@@ -47,63 +51,30 @@ alloy:
   mounts:
     varlog: false
     dockercontainers: false
-  envFrom:
-    - secretRef:
-        name: alloy-loki-auth
-    - configMapRef:
-        name: alloy-endpoints
   extraEnv:
     - name: NODE_NAME
       valueFrom:
         fieldRef:
           fieldPath: spec.nodeName
+    - name: LOKI_HOST
+      valueFrom:
+        configMapKeyRef:
+          name: alloy-endpoints
+          key: LOKI_HOST
+    - name: LOKI_USERNAME
+      valueFrom:
+        secretKeyRef:
+          name: alloy-loki-auth
+          key: username
+    - name: LOKI_PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: alloy-loki-auth
+          key: password
   extraPorts: []
   configMap:
-    create: true
-    content: |-
-      discovery.kubernetes "pods" {
-        role = "pod"
-
-        selectors {
-          role  = "pod"
-          field = "spec.nodeName=" + sys.env("NODE_NAME")
-        }
-      }
-
-      discovery.relabel "pod_logs" {
-        targets = discovery.kubernetes.pods.targets
-
-        rule {
-          source_labels = ["__meta_kubernetes_namespace"]
-          target_label  = "namespace"
-        }
-        rule {
-          source_labels = ["__meta_kubernetes_pod_name"]
-          target_label  = "pod"
-        }
-        rule {
-          source_labels = ["__meta_kubernetes_pod_container_name"]
-          target_label  = "container"
-        }
-        rule {
-          source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
-          target_label  = "app"
-        }
-      }
-
-      loki.source.kubernetes "pod_logs" {
-        targets    = discovery.relabel.pod_logs.output
-          forward_to = [loki.write.vm.receiver]
-      }
-
-      loki.write "vm" {
-        endpoint {
-          url = "https://" + sys.env("LOKI_HOST") + "/loki/api/v1/push"
-          basic_auth {
-            username = sys.env("LOKI_USERNAME")
-            password = sys.env("LOKI_PASSWORD")
-          }
-        }
-      }
+    create: false
+    name: alloy-config
+    key: config.alloy
 configReloader:
   enabled: true

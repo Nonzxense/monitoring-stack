@@ -16,6 +16,9 @@ jobs:
       - uses: azure/setup-helm@v4
         with:
           version: v3.17.3
+      - uses: azure/setup-kubectl@v4
+        with:
+          version: v1.34.1
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
@@ -30,13 +33,48 @@ jobs:
       - name: Lint and render Alloy chart
         run: |
           helm repo add grafana https://grafana.github.io/helm-charts
+          helm repo add sealed-secrets https://bitnami.github.io/sealed-secrets
+          helm repo add stakater https://stakater.github.io/stakater-charts
           helm repo update
           helm pull grafana/alloy --version 1.17.0 --untar --untardir /tmp/alloy-chart
+          helm pull sealed-secrets/sealed-secrets --version 2.22.0 --untar --untardir /tmp/sealed-secrets-chart
+          helm pull stakater/reloader --version 2.2.21 --untar --untardir /tmp/reloader-chart
           helm lint /tmp/alloy-chart/alloy --strict -f k8s/alloy/values.yaml
           helm template alloy grafana/alloy --version 1.17.0 --namespace observability -f k8s/alloy/values.yaml > /tmp/alloy.yaml
           kubeconform -strict -summary /tmp/alloy.yaml
-      - name: Validate Argo CD manifests
-        run: kubeconform -strict -summary -ignore-missing-schemas k8s/argocd k8s/_share
+          helm lint /tmp/sealed-secrets-chart/sealed-secrets --strict \
+            --set fullnameOverride=sealed-secrets-controller --set updateStatus=true
+          helm template sealed-secrets sealed-secrets/sealed-secrets --version 2.22.0 \
+            --namespace kube-system --set fullnameOverride=sealed-secrets-controller \
+            --set updateStatus=true --include-crds > /tmp/sealed-secrets.yaml
+          kubeconform -strict -summary -ignore-missing-schemas /tmp/sealed-secrets.yaml
+          helm lint /tmp/reloader-chart/reloader --strict \
+            --set reloader.watchGlobally=false --set reloader.reloadStrategy=annotations
+          helm template reloader stakater/reloader --version 2.2.21 \
+            --namespace observability --set reloader.watchGlobally=false \
+            --set reloader.reloadStrategy=annotations > /tmp/reloader.yaml
+          kubeconform -strict -summary /tmp/reloader.yaml
+      - name: Validate Argo CD and Kustomize manifests
+        run: |
+          kubeconform -strict -summary -ignore-missing-schemas k8s/argocd
+          kubectl kustomize k8s > /tmp/k8s-config.yaml
+          kubeconform -strict -summary -ignore-missing-schemas /tmp/k8s-config.yaml
+          python - <<'PY'
+          from pathlib import Path
+          import yaml
+          files = Path('k8s').rglob('*.yaml')
+          for path in files:
+              with path.open(encoding='utf-8') as source:
+                  for resource in yaml.safe_load_all(source):
+                      if not resource:
+                          continue
+                      if resource.get('kind') == 'Secret':
+                          raise SystemExit(f'Plaintext Kubernetes Secret manifest is forbidden: {path}')
+                      if resource.get('kind') == 'SealedSecret':
+                          spec = resource.get('spec', {})
+                          if not spec.get('encryptedData') or 'data' in spec:
+                              raise SystemExit(f'SealedSecret must contain encryptedData only: {path}')
+          PY
       - name: Validate Docker Compose
         run: docker compose --env-file .env.example -f vm/compose.yaml config --quiet
       - name: Validate Caddy configuration
@@ -67,18 +105,5 @@ jobs:
             -config.expand-env=true -config.verify
       - name: Validate Alloy River configuration
         run: |
-          python - <<'PY'
-          import yaml
-          with open('/tmp/alloy.yaml', encoding='utf-8') as rendered:
-              documents = yaml.safe_load_all(rendered)
-              for document in documents:
-                  data = (document or {}).get('data', {})
-                  if 'config.alloy' in data:
-                      with open('/tmp/config.alloy', 'w', encoding='utf-8') as config:
-                          config.write(data['config.alloy'])
-                      break
-              else:
-                  raise SystemExit('Helm output did not contain the Alloy config ConfigMap')
-          PY
-          docker run --rm -v /tmp/config.alloy:/tmp/config.alloy:ro grafana/alloy:v1.17.0 \
-            validate /tmp/config.alloy
+          docker run --rm -v "$PWD/k8s/_share/config.alloy:/tmp/config.alloy:ro" \
+            grafana/alloy:v1.17.0 validate /tmp/config.alloy

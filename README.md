@@ -13,7 +13,7 @@ Loki and Tempo use single-process deployments with local persistent volumes. Thi
 
 ## Repository layout
 
-- [`k8s/`](k8s/README.md): Argo CD application and official Grafana Alloy Helm values.
+- [`k8s/`](k8s/README.md): one-time Argo CD bootstrap Application, Alloy workload Application, controller charts, ConfigMaps in `_share/`, and encrypted SealedSecrets in `_secrets/`.
 - [`vm/`](vm/README.md): Docker Compose backend, service configuration, datasource provisioning, and backup/upgrade instructions.
 - [`.github/workflows/validate.yml`](.github/workflows/validate.yml): configuration validation only; it never deploys infrastructure.
 - [`.env.example`](.env.example): required VM deployment variable names and safe placeholders.
@@ -30,7 +30,7 @@ Loki and Tempo use single-process deployments with local persistent volumes. Thi
 
 1. Configure the VM environment, DNS, firewall, Tempo certificate, and external scrape targets as described in [`vm/README.md`](vm/README.md).
 2. Start the VM stack with `docker compose --env-file .env up -d` from `vm/`.
-3. Set the Loki hostname in [`k8s/_share/alloy-endpoints.yaml`](k8s/_share/alloy-endpoints.yaml), create the Alloy credentials Secret, and apply the Argo CD Application as described in [`k8s/README.md`](k8s/README.md).
+3. Set the Loki hostname in [`k8s/_share/alloy-endpoints.yaml`](k8s/_share/alloy-endpoints.yaml), ensure the encrypted Alloy credential manifest is sealed for this cluster, then run `kubectl apply -f k8s/argocd-bootstrap.yaml` once. Argo CD creates the ConfigMap and native Secret from Git-managed manifests and handles later pushes automatically.
 4. Configure applications to export OTLP traces to the VM’s Tempo DNS name on TCP 4317 (gRPC) or 4318 (HTTP), with TLS verification enabled.
 
 ## Network and firewall requirements

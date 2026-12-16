@@ -3,5 +3,7 @@ kind: ConfigMap
 metadata:
   name: alloy-endpoints
   namespace: observability
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
 data:
   LOKI_HOST: loki.example.com
